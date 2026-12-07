@@ -1,0 +1,35 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - '3000:3000'
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      OTEL_SERVICE_NAME: nest-observability-api
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-lgtm:4318
+      OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+      OTEL_TRACES_EXPORTER: otlp
+      OTEL_METRICS_EXPORTER: otlp
+      OTEL_LOGS_EXPORTER: otlp
+    depends_on:
+      - otel-lgtm
+
+  otel-lgtm:
+    image: grafana/otel-lgtm:latest
+    environment:
+      PROMETHEUS_EXTRA_ARGS: --storage.tsdb.retention.time=30d
+      LOKI_EXTRA_ARGS: >-
+        -store.retention=720h -compactor.retention-enabled=true
+        -compactor.delete-request-store=filesystem
+    ports:
+      - '3001:3000'
+      - '4317:4317'
+      - '4318:4318'
+    volumes:
+      - otel-lgtm-data:/data
+
+volumes:
+  otel-lgtm-data:

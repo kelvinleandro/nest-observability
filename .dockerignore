@@ -1,0 +1,13 @@
+.agents
+scripts
+
+node_modules
+dist
+coverage
+.git
+.github
+.vscode
+.env
+.env.*
+test
+*.log
