@@ -18,11 +18,11 @@ The Compose setup builds the API with the multi-stage [Dockerfile](./Dockerfile)
 
 ## Endpoints and traffic
 
-| Endpoint | Method |
-| --- | --- |
-| `/endpoint-a` | `GET` |
-| `/endpoint-b` | `GET` |
-| `/endpoint-c` | `GET` |
+| Endpoint | Method | Behavior |
+| --- | --- | --- |
+| `/endpoint-a` | `GET` | Always succeeds (`200`) |
+| `/endpoint-b` | `GET` | 30% chance of returning `500` to simulate intermittent errors |
+| `/endpoint-c` | `GET` | Always succeeds (`200`) |
 
 Generate traffic from another terminal:
 
@@ -30,7 +30,7 @@ Generate traffic from another terminal:
 node scripts/request-api.js
 ```
 
-The script calls endpoint A every second, B every 10 seconds, and C every minute. Set `API_BASE_URL` to target a different API address.
+The script calls `/endpoint-a` every second, `/endpoint-b` every 10 seconds, `/endpoint-c` every minute, and a non-existent `/endpoint-d` every 10 seconds (producing `404` responses). Set `API_BASE_URL` to target a different API address.
 
 ## How observability is wired
 
@@ -45,7 +45,7 @@ The Compose environment configures the service name, OTLP/HTTP endpoint, protoco
 
 The auto-instrumentation records incoming HTTP requests without endpoint-specific telemetry code. Each request produces a trace that can be inspected in Tempo. The HTTP instrumentation also records request-duration histograms, including request counts and HTTP attributes used to group or filter metrics in Prometheus.
 
-The bundled RED dashboards in Grafana show request rate, error rate, and duration. The sample endpoints currently return successful responses, so the error-rate panel will remain at zero unless requests fail. Nest-specific controller and service spans are not currently available with the Nest version used here; traces show the HTTP request rather than a span for every provider method.
+The bundled RED dashboards in Grafana show request rate, error rate, and duration. With the traffic generator running, `/endpoint-b` (intermittent `500` errors) and `/endpoint-d` (`404` errors) populate the error-rate panels. Nest-specific controller and service spans are not currently available with the Nest version used here; traces show the HTTP request rather than a span for every provider method.
 
 ### Logs
 
@@ -53,7 +53,7 @@ The Compose stack enables the OTLP logs exporter, but the sample API does not cu
 
 ## Persistence and retention
 
-The `otel-lgtm-data` named volume is mounted at `/data`, where LGTM stores Grafana and backend data. It persists across container recreation. Prometheus, Loki, and Tempo each enforce 30-day retention (`30d` for Prometheus and `720h` for Loki and Tempo).
+The `otel-lgtm-data` named volume is mounted at `/data`, where LGTM stores Grafana and backend data. It persists across container recreation. Prometheus and Loki enforce 30-day retention (`30d` for Prometheus and `720h` for Loki), while Tempo uses its default retention (14 days).
 
 ```bash
 docker compose -f docker-compose.dev.yml down
